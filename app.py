@@ -1,9 +1,10 @@
 import io
 
 import streamlit as st
-from langchain_community.embeddings.fastembed import FastEmbedEmbeddings
+from fastembed import TextEmbedding
 from langchain_community.vectorstores import FAISS
 from langchain_core.documents import Document
+from langchain_core.embeddings import Embeddings
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_groq import ChatGroq
 from langchain_text_splitters import RecursiveCharacterTextSplitter
@@ -18,9 +19,22 @@ HISTORY_LIMIT = 6  # last 3 question/answer pairs
 st.set_page_config(page_title="DocuMind AI", page_icon="🤖", layout="centered")
 
 
+class LocalEmbeddings(Embeddings):
+    """Calls FastEmbed directly, without the LangChain community wrapper."""
+
+    def __init__(self):
+        self.model = TextEmbedding(model_name="sentence-transformers/all-MiniLM-L6-v2")
+
+    def embed_documents(self, texts):
+        return [vector.tolist() for vector in self.model.embed(texts)]
+
+    def embed_query(self, text):
+        return self.embed_documents([text])[0]
+
+
 @st.cache_resource(show_spinner="Loading embedding model...")
 def get_embeddings():
-    return FastEmbedEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
+    return LocalEmbeddings()
 
 
 def get_api_key():
